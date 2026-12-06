@@ -1,0 +1,1096 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grey Wolf Optimizer lab</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap">
+<style>
+/* VOICE  everyday lab: calm, exact, explains as it runs
+   IDEA   a bench with three live hunts, each one a working experiment
+   PICTURE the hunt itself drawn large: landscape, panel curve, floor plan
+   COLOUR white bench, GWO blue band, alpha red accent, beta orange, delta violet, slate wolves
+   TYPE   Inter Tight 600 for titles, Inter for everything else
+   LAYOUT blue band with title and tabs; picture left, controls and chart right; stacked on phones */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#11151b);--panel:light-dark(#f3f5f8,#181e26);--ink:light-dark(#141820,#e6eaef);--ink2:light-dark(#566170,#9ba7b4);--line:light-dark(#dde2e8,#2a323d);--band:light-dark(#1f4e9c,#173a75);--gwo:light-dark(#1f4e9c,#5b8fe0);--po:light-dark(#6f6f6f,#9aa3ad);--alpha:light-dark(#c62828,#e5484d);--beta:light-dark(#ef6c00,#d58a1f);--delta:light-dark(#6a4ce2,#9887ef);--omega:light-dark(#7d8d9b,#8796a3);--good:light-dark(#1d7a3a,#45b26b);--bad:light-dark(#b3261e,#f2685f);--heat0:light-dark(#ffffff,#141a22);--heat1:light-dark(#7fa3dc,#2f5ea8);--sig1:light-dark(#2457ad,#4f86dd);--onmain:light-dark(#ffffff,#0c1420)}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+h1,h2{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;letter-spacing:-.02em;line-height:1.05;margin:0}
+button,select,input{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--gwo);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<header class="top">
+<style>
+.top{background:var(--band);color:#fff;padding:22px max(4vw,16px) 0}
+.top .in{max-width:1360px;margin:0 auto}
+.top h1{font-size:clamp(28px,3.4vw,40px)}
+.top p{margin:8px 0 18px;max-width:64ch;color:#dbe4f4}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}
+.tabs button{border:0;border-radius:10px 10px 0 0;padding:10px 18px;min-height:44px;background:rgb(255 255 255/.12);color:#fff;cursor:pointer;font-weight:500}
+.tabs button:hover{background:rgb(255 255 255/.22)}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink)}
+@media (max-width:600px){.tabs{gap:4px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin-right:-16px;padding-right:16px}.tabs button{flex:none;padding:10px 10px;font-size:14px}}
+</style>
+<div class="in">
+<h1>Grey Wolf Optimizer lab</h1>
+<p>A pack of wolves looking for the best point: on a test landscape, on a solar panel with a shadow on it, and around an apartment, for the Wi-Fi router.</p>
+<nav class="tabs" role="tablist" aria-label="Experiments">
+<button role="tab" id="tab-pack" aria-controls="pack" data-scene="pack">Inside the pack</button>
+<button role="tab" id="tab-solar" aria-controls="solar" data-scene="solar">Shaded solar panel</button>
+<button role="tab" id="tab-wifi" aria-controls="wifi" data-scene="wifi">Wi-Fi router</button>
+</nav>
+</div>
+</header>
+
+<style>
+.scene{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,380px);gap:28px;max-width:1360px;margin:0 auto;padding:24px max(4vw,16px) 36px}
+.scene[hidden]{display:none}
+@media (max-width:980px){.scene{grid-template-columns:minmax(0,1fr)}}
+.stage{display:flex;flex-direction:column;gap:12px}
+.side{display:flex;flex-direction:column;gap:18px}
+.side h2{font-size:26px}
+.lede{margin:0;color:var(--ink2);font-size:15px}
+.note{margin:0;color:var(--ink2);font-size:13px}
+.fig{position:relative;width:100%}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none}
+.row{display:flex;gap:8px;flex-wrap:wrap}
+.btn{min-height:44px;padding:0 18px;border-radius:10px;border:1px solid var(--line);background:var(--bg);cursor:pointer;font-weight:500}
+.btn:hover{border-color:var(--ink2)}
+.btn.main{background:var(--gwo);border-color:var(--gwo);color:var(--onmain)}
+.btn:disabled{opacity:.5;cursor:default}
+.ctls{display:grid;gap:14px;padding:16px;border-radius:12px;background:var(--panel)}
+.ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:2px 12px}
+.ctl label{font-size:14px;color:var(--ink2)}
+.ctl output{font-size:14px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.ctl input[type=range]{grid-column:1/-1;width:100%;height:30px;margin:0;accent-color:var(--gwo)}
+.ctl select{grid-column:1/-1;min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:16px}
+.check{display:flex;align-items:center;gap:10px;min-height:44px;font-size:15px;cursor:pointer}
+.check input{width:20px;height:20px;accent-color:var(--gwo)}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
+.stats dt{font-size:13px;color:var(--ink2)}
+.stats dd{margin:0;font-size:19px;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.chart{position:relative;height:180px}
+.chart canvas{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;gap:6px 16px;flex-wrap:wrap;font-size:13px;color:var(--ink2);margin-bottom:-8px}
+.legend b{font-weight:600;color:var(--ink)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:16px;height:3px;border-radius:2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.seg button{flex:1;min-height:44px;border:0;background:var(--bg);cursor:pointer;font-size:14px;padding:0 10px}
+.seg button[aria-pressed=true]{background:var(--gwo);color:var(--onmain)}
+</style>
+
+<main>
+<section class="scene" id="pack" role="tabpanel" aria-labelledby="tab-pack" hidden>
+<style>
+#pack .stage{width:min(100%,74vh,760px);margin:0 auto}
+#pack .fig{aspect-ratio:1}
+.full{grid-column:1/-1}
+</style>
+<div class="stage">
+<div class="fig" id="pack-fig"><canvas id="pack-cv" aria-label="Test landscape with the wolf pack"></canvas></div>
+<p class="note" id="pk-hint">Drag the × to move the optimum. Pause, then click a wolf to see the three guesses it averaged for its last move.</p>
+<div class="ctls two">
+<div class="ctl full"><label for="pk-fn">Landscape</label><select id="pk-fn"><option value="rastrigin">Rastrigin: many local minima</option><option value="ackley">Ackley: one deep funnel in ripples</option><option value="sphere">Sphere: a plain bowl</option><option value="rosenbrock">Rosenbrock: a curved valley</option></select></div>
+<div class="ctl"><label for="pk-n">Wolves</label><output id="pk-n-o">20</output><input type="range" id="pk-n" min="5" max="40" step="1" value="20"></div>
+<div class="ctl"><label for="pk-t">Iterations</label><output id="pk-t-o">60</output><input type="range" id="pk-t" min="20" max="150" step="5" value="60"></div>
+<div class="ctl"><label for="pk-v">Speed</label><output id="pk-v-o">6 steps/s</output><input type="range" id="pk-v" min="1" max="20" step="1" value="6"></div>
+<label class="check"><input type="checkbox" id="pk-c" checked>Random coefficient C, as in the paper</label>
+<button class="btn full" id="pk-centre">Put the optimum back at the origin</button>
+</div>
+</div>
+<aside class="side">
+<h2>Inside the pack</h2>
+<p class="lede">At every step each wolf takes one guess from each leader, α, β and δ, and moves to their average. While a is above 1 a guess can overshoot its leader, so the pack explores. As a falls to 0, the pack closes in.</p>
+<div class="row">
+<button class="btn main" id="pk-run">Pause</button>
+<button class="btn" id="pk-step">Step</button>
+<button class="btn" id="pk-new">New pack</button>
+</div>
+<dl class="stats">
+<div><dt>Iteration</dt><dd id="pk-it">1 / 60</dd></div>
+<div><dt>a, last move</dt><dd id="pk-a">2.00</dd></div>
+<div><dt>Error of α</dt><dd id="pk-err">–</dd></div>
+<div><dt>Pack spread</dt><dd id="pk-spread">–</dd></div>
+</dl>
+<div class="legend"><b>Error of α, log scale</b><span><i style="background:var(--gwo)"></i>this run</span><span id="pk-ghost-key" hidden><i style="background:var(--ink2);opacity:.6"></i><span id="pk-ghost-label">previous run</span></span></div>
+<div class="chart"><canvas id="pk-chart" aria-label="Error of alpha at each iteration, log scale"></canvas></div>
+<p class="note">Try moving the optimum away from the centre: the pack gets far less precise, because its steps scale with the leaders' distance from (0, 0). Untick C and that dependence goes away, together with most of the exploration.</p>
+</aside>
+</section>
+
+<section class="scene" id="solar" role="tabpanel" aria-labelledby="tab-solar" hidden>
+<style>
+.bench{display:grid;grid-template-columns:132px minmax(0,1fr);gap:16px;align-items:start}
+#solar .fig{aspect-ratio:16/10}
+#panel{width:100%;height:auto}
+#panel .cell{fill:#1c3b6e}
+#panel .frame{fill:#d7dce3;stroke:#9aa3ad}
+#panel .diode{fill:none;stroke:var(--ink2);stroke-width:1.5}
+#panel .diode.on{stroke:var(--alpha);stroke-width:2.5}
+#panel text{font:600 16px Inter,system-ui,sans-serif;fill:var(--ink2)}
+.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media (max-width:600px){.bench{grid-template-columns:minmax(0,1fr)}#panel{max-width:104px;margin:0 auto;display:block}.two{grid-template-columns:minmax(0,1fr)}}
+.res{width:100%;border-collapse:collapse;font-size:15px}
+.res th{font-weight:500;font-size:13px;color:var(--ink2);text-align:right;padding:4px 0 6px 10px}
+.res th:first-child,.res td:first-child{text-align:left;padding-left:0}
+.res td{padding:6px 0 6px 10px;border-top:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.res td:first-child{font-weight:600}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:0}
+</style>
+<div class="stage">
+<div class="bench">
+<svg id="panel" viewBox="0 0 132 300" role="img" aria-label="Solar panel: 36 cells in two strings of 18, A and B, each with a bypass diode"></svg>
+<div class="fig" id="solar-fig"><canvas id="sl-cv" aria-label="Panel power against duty cycle, with the two trackers"></canvas></div>
+</div>
+<div class="ctls two">
+<div class="ctl"><label for="sl-shade">Shade on string B</label><output id="sl-shade-o">40 %</output><input type="range" id="sl-shade" min="0" max="90" step="5" value="40"></div>
+<div class="ctl"><label for="sl-sun">Sunlight</label><output id="sl-sun-o">1000 W/m²</output><input type="range" id="sl-sun" min="300" max="1000" step="50" value="1000"></div>
+</div>
+<div class="legend"><b>Power at each evaluation</b><span><i style="background:var(--gwo)"></i>GWO</span><span><i style="background:var(--po)"></i>P&amp;O</span><span><i style="height:0;border-top:2px dashed var(--ink2)"></i>best possible</span></div>
+<div class="chart"><canvas id="sl-chart" aria-label="Power delivered at each evaluation"></canvas></div>
+</div>
+<aside class="side">
+<h2>Shaded solar panel</h2>
+<p class="lede">With a shadow on one string, that string's bypass diode takes over at high current and the power curve gets two peaks. P&O keeps climbing from where it was, so it can stay on the lower one. GWO spreads its wolves over the whole range again.</p>
+<p class="note" id="sl-story">The shade has just gone from 75 % to 40 %. Both trackers were sitting on the old peak.</p>
+<div class="row"><button class="btn main" id="sl-run">Track again</button></div>
+<table class="res">
+<thead><tr><th>Tracker</th><th>Best point</th><th>Of the best possible</th><th>Energy</th></tr></thead>
+<tbody>
+<tr><td><span class="dot" style="background:var(--gwo)"></span>GWO</td><td id="r-gp">–</td><td id="r-gs">–</td><td id="r-ge">–</td></tr>
+<tr><td><span class="dot" style="background:var(--po)"></span>P&amp;O</td><td id="r-pp">–</td><td id="r-ps">–</td><td id="r-pe">–</td></tr>
+</tbody>
+</table>
+<p class="note">Hover the curve to see the voltage, the current and which bypass diode is conducting at that duty cycle.</p>
+<p class="note">Unshaded curve: the 41 points recovered from the Simulink run at 1000 W/m². Shade comes from a single-diode model fitted to those points (app/fit_panel.py): two strings of 18 cells with bypass diodes, and the converter represented by the input resistance it showed in the simulation. GWO: 5 wolves × 20 iterations. P&O: steps of 0.02. One evaluation stands for 35 ms of converter time.</p>
+</aside>
+</section>
+
+<section class="scene" id="wifi" role="tabpanel" aria-labelledby="tab-wifi" hidden>
+<style>
+#wifi .fig{aspect-ratio:11/8}
+.big{display:flex;flex-direction:column}
+.big b{font:600 clamp(34px,4vw,44px)/1.05 "Inter Tight",Inter,system-ui,sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.big small{color:var(--ink2);font-size:14px}
+.spots{list-style:none;margin:0;padding:0;font-size:15px}
+.spots li{display:grid;grid-template-columns:18px minmax(0,1fr) auto 44px;align-items:center;gap:8px;border-top:1px solid var(--line);min-height:44px}
+.spots .v{font-variant-numeric:tabular-nums;white-space:nowrap}
+.spots button{width:44px;height:44px;border:0;background:none;cursor:pointer;color:var(--ink2);font-size:20px;line-height:1}
+.mark{font-weight:700;text-align:center}
+</style>
+<div class="stage">
+<div class="fig" id="wifi-fig"><canvas id="wf-cv" aria-label="Apartment floor plan with the router, the spots and the wolf pack"></canvas></div>
+<p class="note">Drag the router or any spot. Click an empty part of the floor to add a spot, up to six.</p>
+<div class="ctls two">
+<div class="ctl"><label id="wf-map-l">Map</label><div class="seg full" role="group" aria-labelledby="wf-map-l"><button id="wf-m1" aria-pressed="true">Search landscape</button><button id="wf-m2" aria-pressed="false">Router coverage</button></div></div>
+<div class="ctl"><label for="wf-wall">Interior walls</label><select id="wf-wall"><option value="3">Drywall, about 3 dB per wall</option><option value="8" selected>Brick, about 8 dB per wall</option><option value="12">Concrete, about 12 dB per wall</option></select></div>
+</div>
+<div class="legend"><b>Weakest spot seen from α, dBm</b><span><i style="background:var(--gwo)"></i>wolves</span><span><i style="height:0;border-top:2px dashed var(--ink2)"></i>brute-force best</span></div>
+<div class="chart"><canvas id="wf-chart" aria-label="Weakest-spot signal at alpha's position after each iteration"></canvas></div>
+</div>
+<aside class="side">
+<h2>Where to put the Wi-Fi router</h2>
+<p class="lede">The router should give its weakest spot as much signal as it can. Walls cost signal, so the best place is rarely the obvious one. The wolves search for it. The search landscape shows, for every point of the floor, the weakest spot's signal if the router stood there.</p>
+<div class="row"><button class="btn main" id="wf-run">Find the best spot</button><button class="btn" id="wf-back">Back to the entrance</button></div>
+<div class="big"><b id="wf-weak">–</b><small id="wf-weak-name">weakest spot</small></div>
+<p class="note" id="wf-ref">–</p>
+<ul class="spots" id="wf-spots"></ul>
+<p class="note">Signal model: −32 dBm at 1 m, path-loss exponent 2.2, plus a fixed loss for every wall crossed. Video calls want roughly −67 dBm or better. GWO: 15 wolves × 40 iterations.</p>
+</aside>
+</section>
+</main>
+
+<footer style="max-width:1360px;margin:0 auto;padding:0 max(4vw,16px) 28px"><p class="note">Part of the course project on Grey Wolf Optimization. The optimizers here are a JavaScript port of optim/gwo.py and optim/perturb_observe.py, with the same update and leader rules.</p></footer>
+
+<script>
+{
+'use strict';
+const $ = s => document.querySelector(s);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const lerp = (a, b, t) => a + (b - a) * t;
+const ease = t => t < 0.5 ? 2 * t * t : 1 - ((-2 * t + 2) ** 2) / 2;
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const num = (v, d = 1) => v.toFixed(d).replace('-', '−');
+
+// <algorithms>
+function rng(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s + 0x6D2B79F5) >>> 0;
+    let t = Math.imul(s ^ (s >>> 15), 1 | s);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+class Pack {
+  constructor({ cost, lb, ub, n = 20, iters = 50, seed = 1, useC = true }) {
+    Object.assign(this, { cost, lb, ub, n, iters, useC });
+    this.rand = rng(seed);
+    this.X = Array.from({ length: n }, () => lb.map((l, j) => l + this.rand() * (ub[j] - l)));
+    this.f = this.X.map(cost);
+    this.trace = this.f.slice();
+    const first = [...this.f.keys()].sort((a, b) => this.f[a] - this.f[b]).slice(0, 3);
+    this.lead = first.map(i => this.X[i].slice());
+    this.leadF = first.map(i => this.f[i]);
+    this.t = 1;
+    this.best = [this.leadF[0]];
+    this.prev = null;
+    this.guesses = null;
+    this.used = null;
+  }
+  get done() { return this.t >= this.iters; }
+  get a() { return 2 * (1 - (this.t - 1) / this.iters); }
+  step() {
+    const a = this.a;
+    this.prev = this.X;
+    this.used = this.lead.map(p => p.slice());
+    this.guesses = [];
+    this.X = this.prev.map(x => {
+      const g = this.lead.map(p => p.map((pj, j) => {
+        const A = a * (2 * this.rand() - 1);
+        const C = this.useC ? 2 * this.rand() : 1;
+        return pj - A * Math.abs(C * pj - x[j]);
+      }));
+      this.guesses.push(g);
+      return x.map((_, j) => clamp((g[0][j] + g[1][j] + g[2][j]) / 3, this.lb[j], this.ub[j]));
+    });
+    this.f = this.X.map(this.cost);
+    this.trace.push(...this.f);
+    // as in the authors' GWO.m: one wolf at a time, and a new alpha does not push the old one down to beta
+    const L = this.leadF;
+    this.X.forEach((x, i) => {
+      const f = this.f[i];
+      if (f < L[0]) { this.lead[0] = x.slice(); L[0] = f; }
+      if (L[0] < f && f < L[1]) { this.lead[1] = x.slice(); L[1] = f; }
+      if (L[0] < f && L[1] < f && f < L[2]) { this.lead[2] = x.slice(); L[2] = f; }
+    });
+    this.t++;
+    this.best.push(L[0]);
+  }
+}
+
+class PerturbObserve {
+  constructor({ cost, lb, ub, step = 0.02, x0 }) {
+    Object.assign(this, { cost, lb, ub, size: step });
+    this.x = clamp(x0, lb, ub);
+    this.fx = cost(this.x);
+    this.dir = 1;
+    this.trace = [this.fx];
+    this.path = [this.x];
+    this.bestX = this.x;
+    this.bestF = this.fx;
+  }
+  step() {
+    const x = clamp(this.x + this.dir * this.size, this.lb, this.ub);
+    const f = this.cost(x);
+    if (f >= this.fx) this.dir = -this.dir;
+    this.x = x;
+    this.fx = f;
+    this.trace.push(f);
+    this.path.push(x);
+    if (f < this.bestF) { this.bestF = f; this.bestX = x; }
+  }
+}
+// </algorithms>
+
+// <panel-model>
+const PV = {
+  D: [0.05,0.07,0.09,0.11,0.13,0.15,0.17,0.19,0.21,0.23,0.25,0.27,0.29,0.31,0.33,0.35,0.37,0.39,0.41,0.43,0.45,0.47,0.49,0.51,0.53,0.55,0.57,0.59,0.61,0.63,0.65,0.67,0.69,0.71,0.73,0.75,0.77,0.79,0.81,0.83,0.85],
+  V: [20.36,20.34,20.24,20.14,20.02,19.88,19.78,19.63,19.46,19.22,18.97,18.61,18.22,17.70,17.06,16.14,15.25,14.36,13.53,12.70,11.90,11.13,10.37,9.65,8.94,8.28,7.64,7.02,6.38,5.85,5.30,4.75,4.25,3.81,3.33,2.94,2.53,2.17,1.86,1.56,1.27],
+  I: [4.225,4.387,4.566,4.746,4.934,5.144,5.345,5.565,5.777,6.015,6.233,6.468,6.676,6.861,6.993,7.075,7.103,7.137,7.168,7.193,7.215,7.236,7.252,7.268,7.282,7.294,7.305,7.309,7.316,7.320,7.326,7.331,7.332,7.335,7.336,7.336,7.336,7.336,7.336,7.336,7.337],
+};
+const PANEL = { Iph: 7.38064, I0: 9.48124e-08, n: 1.28339, Rs: 0.017918, Rsh: 77.3937 }; // from app/fit_panel.py
+const VT = 0.025693, VBYP = 0.5;
+const logR = PV.D.map((_, k) => Math.log(PV.V[k] / PV.I[k]));
+
+function interp(x, xs, ys) {
+  if (x <= xs[0]) return ys[0];
+  if (x >= xs[xs.length - 1]) return ys[ys.length - 1];
+  let lo = 0, hi = xs.length - 1;
+  while (hi - lo > 1) { const m = (lo + hi) >> 1; if (xs[m] <= x) lo = m; else hi = m; }
+  return lerp(ys[lo], ys[hi], (x - xs[lo]) / (xs[hi] - xs[lo]));
+}
+
+function stringV(I, G) {
+  // one 18-cell string carrying current I at irradiance G; its bypass diode clamps the voltage at -0.5 V
+  const a = PANEL.n * 18 * VT, rs = PANEL.Rs / 2, rsh = PANEL.Rsh / 2, iph = PANEL.Iph * G / 1000;
+  let lo = -rsh * (I + 1), hi = 40 * a;
+  for (let k = 0; k < 50; k++) {
+    const u = (lo + hi) / 2;
+    if (iph - I - PANEL.I0 * Math.expm1(u / a) - u / rsh > 0) lo = u; else hi = u;
+  }
+  return Math.max((lo + hi) / 2 - I * rs, -VBYP);
+}
+
+function operatingPoint(D, Ga, Gb) {
+  const r = Math.exp(interp(D, PV.D, logR));
+  let lo = 0, hi = PANEL.Iph * Math.max(Ga, Gb) / 1000 + 0.5;
+  for (let k = 0; k < 50; k++) {
+    const i = (lo + hi) / 2;
+    if (stringV(i, Ga) + stringV(i, Gb) - i * r > 0) lo = i; else hi = i;
+  }
+  const I = (lo + hi) / 2;
+  return { D, I, V: I * r, P: I * I * r, bypassA: stringV(I, Ga) <= -VBYP + 1e-6, bypassB: stringV(I, Gb) <= -VBYP + 1e-6 };
+}
+// </panel-model>
+
+// ---------- shared drawing ----------
+const probe = document.createElement('i');
+probe.style.display = 'none';
+document.body.append(probe);
+const C = {};
+function readColors() {
+  for (const k of ['bg', 'panel', 'ink', 'ink2', 'line', 'gwo', 'po', 'alpha', 'beta', 'delta', 'omega', 'good', 'bad', 'heat0', 'heat1', 'sig1']) {
+    probe.style.color = `var(--${k})`;
+    C[k] = getComputedStyle(probe).color;
+  }
+  C.rgb = k => (C[k].match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map(Number);
+}
+readColors();
+const LEAD_COLORS = () => [C.alpha, C.beta, C.delta];
+const GREEK = ['α', 'β', 'δ'];
+
+function fit(cv) {
+  const r = cv.getBoundingClientRect(), d = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(r.width * d)), h = Math.max(1, Math.round(r.height * d));
+  if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const ctx = cv.getContext('2d');
+  ctx.setTransform(d, 0, 0, d, 0, 0);
+  return { ctx, W: r.width, H: r.height };
+}
+function dot(ctx, x, y, r, fill, ring) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, 2 * Math.PI);
+  ctx.fillStyle = fill;
+  ctx.fill();
+  if (ring) { ctx.lineWidth = 2; ctx.strokeStyle = ring; ctx.stroke(); }
+}
+function label(ctx, text, x, y, color, align = 'left', size = 13, weight = 500) {
+  ctx.font = `${weight} ${size}px Inter, system-ui, sans-serif`;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = C.bg;
+  ctx.strokeText(text, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+}
+function tag(ctx, text, x, y, left, color, minX, maxX) {
+  // a label beside a point, on the preferred side unless it would leave the plot
+  ctx.font = '600 13px Inter, system-ui, sans-serif';
+  const w = ctx.measureText(text).width;
+  if (left && x - 10 - w < minX) left = false;
+  else if (!left && x + 10 + w > maxX) left = true;
+  const tx = left ? x - 10 : x + 10;
+  ctx.globalAlpha = 0.8;
+  ctx.fillStyle = C.bg;
+  ctx.beginPath();
+  ctx.roundRect(left ? tx - w - 3 : tx - 3, y - 9, w + 6, 18, 4);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+  label(ctx, text, tx, y, color, left ? 'right' : 'left', 13, 600);
+}
+function niceTicks(a, b, n = 4) {
+  const span = b - a, raw = span / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(s => s * mag).find(s => span / s <= n) || 10 * mag;
+  const out = [];
+  for (let v = Math.ceil(a / step) * step; v <= b + 1e-9; v += step) out.push(+v.toFixed(10));
+  return out;
+}
+
+class Chart {
+  constructor(cv, { y, ticks, fmt, xName }) {
+    Object.assign(this, { cv, yFn: y, ticks, fmt, xName, data: null, hx: null });
+    cv.addEventListener('pointermove', e => { this.hx = e.clientX - cv.getBoundingClientRect().left; this.draw(); });
+    cv.addEventListener('pointerleave', () => { this.hx = null; this.draw(); });
+    this.ro = new ResizeObserver(() => this.draw());
+    this.ro.observe(cv);
+  }
+  set(data) { this.data = data; this.draw(); }
+  draw() {
+    const d = this.data, { ctx, W, H } = fit(this.cv);
+    ctx.clearRect(0, 0, W, H);
+    if (!d || W < 60) return;
+    const m = { l: 52, r: 14, t: 10, b: 44 }, [y0, y1] = d.range, n = Math.max(2, d.xMax);
+    const X = i => m.l + (i - 1) / (n - 1) * (W - m.l - m.r);
+    const Y = v => m.t + (1 - (clamp(this.yFn(v), y0, y1) - y0) / (y1 - y0)) * (H - m.t - m.b);
+    ctx.font = '12px Inter, system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    for (const v of this.ticks(y0, y1)) {
+      const py = m.t + (1 - (v - y0) / (y1 - y0)) * (H - m.t - m.b);
+      ctx.strokeStyle = C.line;
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(m.l, py); ctx.lineTo(W - m.r, py); ctx.stroke();
+      ctx.fillStyle = C.ink2;
+      ctx.textAlign = 'right';
+      ctx.fillText(this.fmt(v), m.l - 6, py);
+    }
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'top';
+    for (const i of [1, Math.round(n / 2), n]) ctx.fillText(String(i), X(i), H - m.b + 6);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(this.xName, (m.l + W - m.r) / 2, H - 2);
+    if (d.ref != null) {
+      ctx.setLineDash([5, 4]);
+      ctx.strokeStyle = C.ink2;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(m.l, Y(d.ref)); ctx.lineTo(W - m.r, Y(d.ref)); ctx.stroke();
+      ctx.setLineDash([]);
+    }
+    for (const s of d.series) {
+      if (!s.pts.length) continue;
+      ctx.strokeStyle = s.color;
+      ctx.globalAlpha = s.alpha ?? 1;
+      ctx.lineWidth = 2;
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      s.pts.forEach((v, i) => (i ? ctx.lineTo(X(i + 1), Y(v)) : ctx.moveTo(X(1), Y(v))));
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
+    if (this.hx == null) return;
+    const k = clamp(Math.round((this.hx - m.l) / (W - m.l - m.r) * (n - 1)) + 1, 1, n);
+    const rows = [`${this.xName} ${k}`];
+    for (const s of d.series) if (s.pts[k - 1] != null) rows.push(`${s.name}: ${s.show(s.pts[k - 1])}`);
+    if (d.ref != null) rows.push(`${d.refName}: ${d.refShow}`);
+    ctx.strokeStyle = C.ink2;
+    ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(k), m.t); ctx.lineTo(X(k), H - m.b); ctx.stroke();
+    for (const s of d.series) if (s.pts[k - 1] != null) dot(ctx, X(k), Y(s.pts[k - 1]), 4, s.color, C.bg);
+    ctx.font = '12px Inter, system-ui, sans-serif';
+    const bw = Math.max(...rows.map(r => ctx.measureText(r).width)) + 16, bh = rows.length * 17 + 10;
+    const bx = X(k) + 10 + bw > W ? X(k) - 10 - bw : X(k) + 10, by = m.t + 4;
+    ctx.fillStyle = C.bg;
+    ctx.strokeStyle = C.line;
+    ctx.beginPath(); ctx.roundRect(bx, by, bw, bh, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.ink;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    rows.forEach((r, i) => ctx.fillText(r, bx + 8, by + 6 + i * 17));
+  }
+}
+
+// ---------- scene 1: inside the pack ----------
+const LANDS = {
+  rastrigin: { half: 5.12, base: [0, 0], f: (x, y) => 20 + x * x - 10 * Math.cos(2 * Math.PI * x) + y * y - 10 * Math.cos(2 * Math.PI * y) },
+  ackley: { half: 5, base: [0, 0], f: (x, y) => -20 * Math.exp(-0.2 * Math.sqrt((x * x + y * y) / 2)) - Math.exp((Math.cos(2 * Math.PI * x) + Math.cos(2 * Math.PI * y)) / 2) + 20 + Math.E },
+  sphere: { half: 5, base: [0, 0], f: (x, y) => x * x + y * y },
+  rosenbrock: { half: 2.5, base: [1, 1], f: (x, y) => 100 * (y - x * x) ** 2 + (x - 1) ** 2 },
+};
+const pk = { land: 'rastrigin', shift: [0, 0], n: 20, iters: 60, speed: 6, useC: true, seed: 3, P: null, running: false, tw: 1, t0: 0, sel: -1, ghost: null, drag: false, heat: document.createElement('canvas'), heatKey: '' };
+const pkCv = $('#pack-cv');
+const pkChart = new Chart($('#pk-chart'), {
+  y: v => Math.log10(Math.max(v, 1e-16)),
+  ticks: (a, b) => niceTicks(a, b, 4).filter(Number.isInteger),
+  fmt: v => (v === 0 ? '1' : `1e${v}`),
+  xName: 'iteration',
+});
+
+function pkError(f) { return Math.max(f, 0); }
+function pkSettings() {
+  const o = LANDS[pk.land].base.map((b, j) => b + pk.shift[j]);
+  return `previous: optimum at (${o[0].toFixed(1)}, ${o[1].toFixed(1)}), C ${pk.useC ? 'on' : 'off'}`;
+}
+function pkReset(seedNext = false) {
+  if (pk.P && pk.P.t > 2) pk.ghost = { best: pk.P.best.map(pkError), label: pk.label };
+  if (seedNext) pk.seed++;
+  const L = LANDS[pk.land], [ox, oy] = pk.shift;
+  pk.P = new Pack({ cost: x => L.f(x[0] - ox, x[1] - oy), lb: [-L.half, -L.half], ub: [L.half, L.half], n: pk.n, iters: pk.iters, seed: pk.seed, useC: pk.useC });
+  pk.label = pkSettings();
+  pk.running = false;
+  pk.tw = 1;
+  pk.sel = -1;
+  pkUi();
+}
+function pkHeat() {
+  const L = LANDS[pk.land], key = [pk.land, pk.shift, C.heat0, C.heat1].join();
+  if (key === pk.heatKey) return;
+  pk.heatKey = key;
+  const N = 320, cv = pk.heat, [ox, oy] = pk.shift, a = C.rgb('heat0'), b = C.rgb('heat1');
+  cv.width = cv.height = N;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(N, N), v = new Float32Array(N * N);
+  let vmax = 1e-9;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = -L.half + (i + 0.5) / N * 2 * L.half, y = L.half - (j + 0.5) / N * 2 * L.half;
+    v[j * N + i] = Math.log10(1 + L.f(x - ox, y - oy));
+    vmax = Math.max(vmax, v[j * N + i]);
+  }
+  for (let k = 0; k < N * N; k++) {
+    const t = v[k] / vmax;
+    img.data[4 * k] = lerp(a[0], b[0], t);
+    img.data[4 * k + 1] = lerp(a[1], b[1], t);
+    img.data[4 * k + 2] = lerp(a[2], b[2], t);
+    img.data[4 * k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function pkPositions() {
+  const P = pk.P;
+  if (!P.prev || pk.tw >= 1) return P.X;
+  const s = ease(pk.tw);
+  return P.X.map((x, i) => x.map((v, j) => lerp(P.prev[i][j], v, s)));
+}
+function pkDraw() {
+  const { ctx, W, H } = fit(pkCv), L = LANDS[pk.land], P = pk.P;
+  const sx = x => (x + L.half) / (2 * L.half) * W, sy = y => (L.half - y) / (2 * L.half) * H;
+  pkHeat();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(pk.heat, 0, 0, W, H);
+  ctx.setLineDash([4, 5]);
+  ctx.strokeStyle = C.ink2;
+  ctx.globalAlpha = 0.55;
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(sx(0), 0); ctx.lineTo(sx(0), H); ctx.moveTo(0, sy(0)); ctx.lineTo(W, sy(0)); ctx.stroke();
+  ctx.setLineDash([]);
+  ctx.globalAlpha = 1;
+  label(ctx, 'x = 0', sx(0) + 6, 14, C.ink2, 'left', 12, 500);
+  label(ctx, 'y = 0', 8, sy(0) - 12, C.ink2, 'left', 12, 500);
+  const pos = pkPositions(), lc = LEAD_COLORS();
+  if (pk.sel >= 0 && P.prev && pk.tw >= 1) {
+    const i = pk.sel, g = P.guesses[i];
+    g.forEach((q, p) => {
+      ctx.setLineDash([4, 4]);
+      ctx.strokeStyle = lc[p];
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(sx(P.used[p][0]), sy(P.used[p][1])); ctx.lineTo(sx(q[0]), sy(q[1])); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.beginPath(); ctx.arc(sx(q[0]), sy(q[1]), 6, 0, 2 * Math.PI); ctx.lineWidth = 2; ctx.stroke();
+      dot(ctx, sx(P.used[p][0]), sy(P.used[p][1]), 3.5, lc[p]);
+    });
+    const [x0, y0] = P.prev[i], [x1, y1] = P.X[i];
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(sx(x0), sy(y0)); ctx.lineTo(sx(x1), sy(y1)); ctx.stroke();
+    const ang = Math.atan2(sy(y1) - sy(y0), sx(x1) - sx(x0));
+    ctx.beginPath();
+    ctx.moveTo(sx(x1), sy(y1));
+    ctx.lineTo(sx(x1) - 10 * Math.cos(ang - 0.4), sy(y1) - 10 * Math.sin(ang - 0.4));
+    ctx.lineTo(sx(x1) - 10 * Math.cos(ang + 0.4), sy(y1) - 10 * Math.sin(ang + 0.4));
+    ctx.closePath();
+    ctx.fillStyle = C.ink;
+    ctx.fill();
+    dot(ctx, sx(x0), sy(y0), 4, C.bg, C.ink);
+  }
+  for (const [x, y] of pos) dot(ctx, sx(x), sy(y), 5, C.omega, C.bg);
+  [2, 1, 0].forEach(p => {
+    const [x, y] = P.lead[p];
+    dot(ctx, sx(x), sy(y), 7.5, lc[p], C.bg);
+    label(ctx, GREEK[p], sx(x) + [0, -12, 12][p], sy(y) - 16, lc[p], 'center', 15, 700);
+  });
+  const o = L.base.map((b, j) => b + pk.shift[j]), ox = sx(o[0]), oy = sy(o[1]);
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(ox - 7, oy - 7); ctx.lineTo(ox + 7, oy + 7); ctx.moveTo(ox + 7, oy - 7); ctx.lineTo(ox - 7, oy + 7); ctx.stroke();
+  ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(ox, oy, 13, 0, 2 * Math.PI); ctx.stroke();
+}
+const HINT = 'Drag the × to move the optimum. Pause, then click a wolf to see the three guesses it averaged for its last move.';
+function pkHint() {
+  $('#pk-hint').textContent = pk.sel >= 0 ? 'Hollow circles: the selected wolf\'s guesses from α (red), β (orange) and δ (violet), each drawn from where that leader stood. The arrow is its move to their average.' : HINT;
+}
+function pkUi() {
+  pkHint();
+  const P = pk.P, err = pkError(P.leadF[0]);
+  $('#pk-it').textContent = `${P.t} / ${P.iters}`;
+  $('#pk-a').textContent = (P.t > 1 ? 2 * (1 - (P.t - 2) / P.iters) : 2).toFixed(2);
+  $('#pk-err').textContent = err < 1e-15 ? '< 1e-15' : err.toExponential(1);
+  const al = P.lead[0], spread = P.X.reduce((s, x) => s + Math.hypot(x[0] - al[0], x[1] - al[1]), 0) / P.n;
+  $('#pk-spread').textContent = spread.toExponential(1);
+  $('#pk-run').textContent = pk.running ? 'Pause' : P.done ? 'Run again' : 'Run';
+  const series = [];
+  if (pk.ghost) series.push({ name: 'previous', pts: pk.ghost.best, color: C.ink2, alpha: 0.55, show: v => v.toExponential(1) });
+  series.push({ name: 'this run', pts: P.best.map(pkError), color: C.gwo, show: v => v.toExponential(1) });
+  const all = series.flatMap(s => s.pts).map(v => Math.log10(Math.max(v, 1e-16)));
+  pkChart.set({ series, xMax: Math.max(P.iters, pk.ghost ? pk.ghost.best.length : 0), range: [Math.floor(Math.min(...all)), Math.ceil(Math.max(...all, 0))] });
+  $('#pk-ghost-key').hidden = !pk.ghost;
+  if (pk.ghost) $('#pk-ghost-label').textContent = pk.ghost.label;
+  pkDraw();
+}
+function pkFrame(now) {
+  if (!pk.running && pk.tw >= 1) return;
+  const dur = reduced.matches ? 0 : 1000 / pk.speed;
+  pk.tw = dur ? clamp((now - pk.t0) / dur, 0, 1) : 1;
+  if (pk.tw >= 1 && pk.running) {
+    if (pk.P.done) pk.running = false;
+    else { pk.P.step(); pk.t0 = now; pk.tw = dur ? 0 : 1; }
+    pkUi();
+    return;
+  }
+  pkDraw();
+}
+function pkWorld(e) {
+  const r = pkCv.getBoundingClientRect(), L = LANDS[pk.land];
+  return [(e.clientX - r.left) / r.width * 2 * L.half - L.half, L.half - (e.clientY - r.top) / r.height * 2 * L.half, r.width / (2 * L.half)];
+}
+pkCv.addEventListener('pointerdown', e => {
+  const [x, y, scale] = pkWorld(e), L = LANDS[pk.land], o = L.base.map((b, j) => b + pk.shift[j]);
+  if (Math.hypot(x - o[0], y - o[1]) * scale < 22) {
+    pk.running = false;
+    pk.drag = true;
+    pkCv.setPointerCapture(e.pointerId);
+    return;
+  }
+  if (pk.running || !pk.P.prev) return;
+  let best = -1, bd = 16;
+  pk.P.X.forEach((w, i) => { const d = Math.hypot(w[0] - x, w[1] - y) * scale; if (d < bd) { bd = d; best = i; } });
+  pk.sel = best;
+  pkHint();
+  pkDraw();
+});
+pkCv.addEventListener('pointermove', e => {
+  const [x, y, scale] = pkWorld(e), L = LANDS[pk.land], o = L.base.map((b, j) => b + pk.shift[j]);
+  pkCv.style.cursor = pk.drag ? 'grabbing' : Math.hypot(x - o[0], y - o[1]) * scale < 22 ? 'grab' : 'default';
+  if (!pk.drag) return;
+  const lim = 0.9 * L.half;
+  pk.shift = [clamp(x, -lim, lim) - L.base[0], clamp(y, -lim, lim) - L.base[1]];
+  pkDraw();
+});
+pkCv.addEventListener('pointerup', () => {
+  if (!pk.drag) return;
+  pk.drag = false;
+  pkReset();
+});
+$('#pk-run').addEventListener('click', () => {
+  if (pk.running) { pk.running = false; pkUi(); return; }
+  if (pk.P.done) pkReset(true);
+  pk.running = true;
+  pk.sel = -1;
+  pk.t0 = performance.now() - 1e6;
+  pk.tw = 1;
+  pkUi();
+});
+$('#pk-step').addEventListener('click', () => {
+  if (pk.P.done) pkReset(true);
+  pk.running = false;
+  pk.sel = -1;
+  pk.P.step();
+  pk.t0 = performance.now();
+  pk.tw = 0;
+  pkUi();
+});
+$('#pk-new').addEventListener('click', () => pkReset(true));
+$('#pk-centre').addEventListener('click', () => { pk.shift = [-LANDS[pk.land].base[0], -LANDS[pk.land].base[1]]; pkReset(); });
+$('#pk-fn').addEventListener('change', e => { pk.land = e.target.value; pk.shift = [0, 0]; pk.ghost = null; pk.P = null; pkReset(); });
+$('#pk-c').addEventListener('change', e => { pk.useC = e.target.checked; pkReset(); });
+for (const [id, key, unit] of [['pk-n', 'n', ''], ['pk-t', 'iters', ''], ['pk-v', 'speed', ' steps/s']]) {
+  const el = $('#' + id);
+  el.addEventListener('input', () => { pk[key] = +el.value; $(`#${id}-o`).textContent = el.value + unit; });
+  el.addEventListener('change', () => { if (key !== 'speed') pkReset(); });
+}
+
+// ---------- scene 2: shaded solar panel ----------
+const sl = { sun: 1000, shade: 40, curve: null, best: null, peaks: [], gw: null, po: null, poD: null, k: 0, t0: 0, tick: 55, running: false, seed: 21, hover: null, alphaD: null, lastShade: 75 };
+const slCv = $('#sl-cv'), DGRID = Array.from({ length: 161 }, (_, k) => +(0.05 + k * 0.005).toFixed(3));
+const slChart = new Chart($('#sl-chart'), { y: v => v, ticks: (a, b) => niceTicks(a, b, 4), fmt: v => `${v} W`, xName: 'evaluation' });
+const slPower = D => interp(D, DGRID, sl.P);
+
+function slCurve(shade = sl.shade) {
+  const Ga = sl.sun, Gb = sl.sun * (1 - shade / 100);
+  return DGRID.map(D => operatingPoint(D, Ga, Gb));
+}
+function slSet(curve) {
+  sl.curve = curve;
+  sl.P = curve.map(c => c.P);
+  const k = sl.P.indexOf(Math.max(...sl.P));
+  sl.best = curve[k];
+  sl.peaks = curve.filter((c, i) => i > 0 && i < curve.length - 1 && c.P > curve[i - 1].P && c.P >= curve[i + 1].P && c !== sl.best && sl.best.P - c.P > 1);
+}
+function slPanel() {
+  const svg = $('#panel'), cells = [];
+  for (let col = 0; col < 4; col++) for (let row = 0; row < 9; row++) {
+    const x = 10 + col * 27 + (col > 1 ? 4 : 0), y = 10 + row * 27;
+    cells.push(`<rect class="cell" x="${x}" y="${y}" width="24" height="24" rx="2"/>`);
+  }
+  svg.innerHTML = `<rect class="frame" x="4" y="4" width="124" height="253" rx="4"/>${cells.join('')}
+    <rect id="shade" x="66" y="8" width="58" height="245" rx="2" fill="#000"/>
+    <path class="diode" id="dA" d="M28 272h10m0-6v12l12-6-12-6m12 0v12m0-6h10"/>
+    <path class="diode" id="dB" d="M72 272h10m0-6v12l12-6-12-6m12 0v12m0-6h10"/>
+    <text x="38" y="296" text-anchor="middle">A</text><text x="94" y="296" text-anchor="middle">B</text>`;
+}
+function slPanelState(point) {
+  $('#shade').setAttribute('opacity', (sl.shade / 100 * 0.85).toFixed(3));
+  $('#dA').classList.toggle('on', !!point && point.bypassA);
+  $('#dB').classList.toggle('on', !!point && point.bypassB);
+}
+function slDraw() {
+  const { ctx, W, H } = fit(slCv);
+  ctx.clearRect(0, 0, W, H);
+  const m = { l: 52, r: 18, t: 22, b: 40 }, yMax = Math.max(40, Math.ceil(sl.best.P * 1.18 / 20) * 20);
+  const X = d => m.l + (d - 0.05) / 0.8 * (W - m.l - m.r), Y = p => H - m.b - p / yMax * (H - m.t - m.b);
+  ctx.font = '12px Inter, system-ui, sans-serif';
+  for (const v of niceTicks(0, yMax, 5)) {
+    ctx.strokeStyle = C.line; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(m.l, Y(v)); ctx.lineTo(W - m.r, Y(v)); ctx.stroke();
+    ctx.fillStyle = C.ink2; ctx.textAlign = 'right'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${v} W`, m.l - 8, Y(v));
+  }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+  for (const d of [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8]) if (W > 520 || Math.round(d * 10) % 2 === 0) ctx.fillText(d.toFixed(1), X(d), H - m.b + 8);
+  ctx.textAlign = 'right';
+  ctx.fillText('duty cycle D', W - m.r, H - 16);
+  ctx.beginPath();
+  sl.curve.forEach((c, i) => (i ? ctx.lineTo(X(c.D), Y(c.P)) : ctx.moveTo(X(c.D), Y(c.P))));
+  ctx.lineTo(X(0.85), Y(0)); ctx.lineTo(X(0.05), Y(0)); ctx.closePath();
+  ctx.fillStyle = C.panel; ctx.fill();
+  ctx.beginPath();
+  sl.curve.forEach((c, i) => (i ? ctx.lineTo(X(c.D), Y(c.P)) : ctx.moveTo(X(c.D), Y(c.P))));
+  ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+  for (const p of sl.peaks) {
+    ctx.beginPath(); ctx.arc(X(p.D), Y(p.P), 5, 0, 2 * Math.PI); ctx.strokeStyle = C.ink2; ctx.lineWidth = 1.5; ctx.stroke();
+    label(ctx, `lower peak ${p.P.toFixed(1)} W`, X(p.D), Y(p.P) - 16, C.ink2, 'center', 12, 500);
+  }
+  const b = sl.best;
+  ctx.save(); ctx.translate(X(b.D), Y(b.P)); ctx.fillStyle = C.ink; ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 3.2 : 8, a = -Math.PI / 2 + i * Math.PI / 5; ctx.lineTo(r * Math.cos(a), r * Math.sin(a)); }
+  ctx.closePath(); ctx.fill(); ctx.restore();
+  label(ctx, `best possible ${b.P.toFixed(1)} W`, clamp(X(b.D), m.l + 70, W - m.r - 70), Y(b.P) - 18, C.ink, 'center', 12, 600);
+  if (sl.po) {
+    const path = sl.po.path.slice(0, Math.max(1, sl.k)), x = path[path.length - 1];
+    ctx.globalAlpha = 0.35;
+    for (const d of path.slice(-8, -1)) dot(ctx, X(d), Y(slPower(d)), 3, C.po);
+    ctx.globalAlpha = 1;
+    dot(ctx, X(x), Y(slPower(x)), 7, C.po, C.bg);
+    tag(ctx, 'P&O', X(x), Y(slPower(x)) + 18, false, C.ink, m.l, W - m.r);
+  }
+  if (sl.gw) {
+    const G = sl.gw, s = G.prev && sl.tw < 1 ? ease(sl.tw) : 1;
+    G.X.forEach((x, i) => { const d = G.prev && s < 1 ? lerp(G.prev[i][0], x[0], s) : x[0]; dot(ctx, X(d), Y(slPower(d)), 5, C.omega, C.bg); });
+    const a = G.lead[0][0];
+    dot(ctx, X(a), Y(slPower(a)), 7.5, C.alpha, C.bg);
+    tag(ctx, 'GWO α', X(a), Y(slPower(a)) + 18, true, C.alpha, m.l, W - m.r);
+  }
+  if (sl.hover != null) {
+    const c = sl.curve[Math.round((clamp(sl.hover, 0.05, 0.85) - 0.05) / 0.005)];
+    ctx.strokeStyle = C.ink2; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(X(c.D), m.t); ctx.lineTo(X(c.D), H - m.b); ctx.stroke();
+    dot(ctx, X(c.D), Y(c.P), 4, C.ink, C.bg);
+    const rows = [`D = ${c.D.toFixed(3)}`, `P = ${c.P.toFixed(1)} W`, `${c.V.toFixed(1)} V, ${c.I.toFixed(2)} A`, c.bypassB ? 'string B bypassed' : 'both strings working'];
+    ctx.font = '12px Inter, system-ui, sans-serif';
+    const bw = Math.max(...rows.map(r => ctx.measureText(r).width)) + 16, bh = rows.length * 17 + 10;
+    const bx = X(c.D) + 12 + bw > W ? X(c.D) - 12 - bw : X(c.D) + 12;
+    ctx.fillStyle = C.bg; ctx.strokeStyle = C.line;
+    ctx.beginPath(); ctx.roundRect(bx, m.t, bw, bh, 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C.ink; ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+    rows.forEach((r, i) => ctx.fillText(r, bx + 8, m.t + 6 + i * 17));
+  }
+  slPanelState(sl.hover != null ? sl.curve[Math.round((clamp(sl.hover, 0.05, 0.85) - 0.05) / 0.005)] : sl.gw ? operatingPoint(sl.gw.lead[0][0], sl.sun, sl.sun * (1 - sl.shade / 100)) : null);
+}
+function slResults() {
+  const n = sl.k, b = sl.best.P, gp = sl.gw ? -Math.min(...sl.gw.trace.slice(0, n)) : null, pp = sl.po ? -Math.min(...sl.po.trace.slice(0, n)) : null;
+  const energy = t => t.slice(0, n).reduce((s, f) => s - f * 0.035, 0);
+  $('#r-gp').textContent = gp == null ? '–' : `${gp.toFixed(1)} W`;
+  $('#r-gs').textContent = gp == null ? '–' : `${(100 * gp / b).toFixed(1)} %`;
+  $('#r-ge').textContent = gp == null ? '–' : `${energy(sl.gw.trace).toFixed(0)} J`;
+  $('#r-pp').textContent = pp == null ? '–' : `${pp.toFixed(1)} W`;
+  $('#r-ps').textContent = pp == null ? '–' : `${(100 * pp / b).toFixed(1)} %`;
+  $('#r-pe').textContent = pp == null ? '–' : `${energy(sl.po.trace).toFixed(0)} J`;
+  const show = v => `${v.toFixed(1)} W`;
+  slChart.set({
+    series: [
+      { name: 'GWO', pts: sl.gw ? sl.gw.trace.slice(0, n).map(f => -f) : [], color: C.gwo, show },
+      { name: 'P&O', pts: sl.po ? sl.po.trace.slice(0, n).map(f => -f) : [], color: C.po, show },
+    ],
+    xMax: 100, range: [0, Math.max(40, Math.ceil(b * 1.15 / 20) * 20)], ref: b, refName: 'best possible', refShow: show(b),
+  });
+}
+function slRun() {
+  sl.gw = new Pack({ cost: x => -slPower(x[0]), lb: [0.05], ub: [0.85], n: 5, iters: 20, seed: sl.seed++ });
+  sl.po = new PerturbObserve({ cost: d => -slPower(d), lb: 0.05, ub: 0.85, step: 0.02, x0: sl.poD });
+  sl.k = 1;
+  sl.tw = 1;
+  sl.t0 = performance.now();
+  sl.running = true;
+  $('#sl-run').disabled = true;
+  slResults();
+  slDraw();
+}
+function slFrame(now) {
+  if (!sl.running) return;
+  const due = reduced.matches ? 100 : Math.min(100, 1 + Math.floor((now - sl.t0) / sl.tick));
+  while (sl.k < due) {
+    sl.k++;
+    while (sl.po.trace.length < sl.k) sl.po.step();
+    if (sl.gw.t * 5 < sl.k) { sl.gw.step(); sl.twStart = now; }
+  }
+  sl.tw = sl.gw.prev ? clamp((now - (sl.twStart || now)) / (sl.tick * 4), 0, 1) : 1;
+  if (sl.k >= 100) {
+    sl.running = false;
+    sl.tw = 1;
+    sl.poD = sl.po.x;
+    $('#sl-run').disabled = false;
+  }
+  slResults();
+  slDraw();
+}
+function slStart() {
+  slSet(slCurve(sl.lastShade));
+  sl.poD = sl.best.D;
+  slSet(slCurve());
+  slRun();
+}
+$('#sl-run').addEventListener('click', () => { $('#sl-story').textContent = 'Same shade, new run: P&O continues from where it stopped, GWO starts a fresh pack.'; slRun(); });
+for (const [id, key, unit] of [['sl-shade', 'shade', ' %'], ['sl-sun', 'sun', ' W/m²']]) {
+  const el = $('#' + id);
+  el.addEventListener('input', () => {
+    sl[key] = +el.value;
+    $(`#${id}-o`).textContent = el.value + unit;
+    if (sl.running) { sl.running = false; sl.poD = sl.po.x; $('#sl-run').disabled = false; }
+    slSet(slCurve());
+    slDraw();
+  });
+  el.addEventListener('change', () => {
+    $('#sl-story').textContent = `Conditions changed to ${sl.sun} W/m² with ${sl.shade} % shade on string B. P&O starts from where it was; GWO starts a fresh pack.`;
+    slRun();
+  });
+}
+slCv.addEventListener('pointermove', e => {
+  const r = slCv.getBoundingClientRect(), x = (e.clientX - r.left - 52) / (r.width - 70);
+  sl.hover = x >= 0 && x <= 1 ? 0.05 + x * 0.8 : null;
+  slDraw();
+});
+slCv.addEventListener('pointerleave', () => { sl.hover = null; slDraw(); });
+
+// ---------- scene 3: wi-fi router ----------
+const FLOOR = { w: 11, h: 8 };
+const WALLS = [
+  [0, 4.4, 1.0, 4.4], [2.8, 4.4, 4.0, 4.4],
+  [4.0, 4.4, 4.6, 4.4], [5.6, 4.4, 7.2, 4.4], [8.1, 4.4, 11, 4.4],
+  [6.6, 0, 6.6, 4.4],
+  [4.0, 4.4, 4.0, 4.6], [4.0, 5.4, 4.0, 8],
+  [4.0, 5.6, 4.6, 5.6], [5.4, 5.6, 9.0, 5.6], [9.9, 5.6, 11, 5.6],
+  [6.6, 5.6, 6.6, 8],
+];
+const OUTER = [[0, 0, 11, 0], [11, 0, 11, 4.6], [11, 5.4, 11, 8], [11, 8, 0, 8], [0, 8, 0, 0]];
+const ROOMS = [['Living room', 0.3, 0.45], ['Bedroom', 6.9, 0.45], ['Kitchen', 0.3, 7.55], ['Bathroom', 4.3, 7.55], ['Office', 6.9, 7.55], ['Hall', 7.3, 5.0]];
+const ENTRANCE = [10.45, 5.0];
+const DEFAULT_SPOTS = [['Sofa', 1.6, 1.4], ['Bed', 9.6, 1.6], ['Desk', 9.8, 7.0], ['Kitchen table', 1.8, 6.6]];
+const wf = { spots: DEFAULT_SPOTS.map(([name, x, y]) => ({ name, x, y })), router: ENTRANCE.slice(), wall: 8, map: 'search', P: null, running: false, tw: 1, t0: 0, drag: null, seed: 5, grid: null, best: null, found: null, img: document.createElement('canvas'), added: 0 };
+const wfCv = $('#wf-cv');
+const wfChart = new Chart($('#wf-chart'), { y: v => v, ticks: (a, b) => niceTicks(a, b, 4), fmt: v => num(v, 0), xName: 'iteration' });
+const NX = 220, NY = 160; // a 5 cm grid
+
+const orient = (ax, ay, bx, by, cx, cy) => (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+function walls(ax, ay, bx, by) {
+  let n = 0;
+  for (const [cx, cy, dx, dy] of WALLS) {
+    if ((orient(cx, cy, dx, dy, ax, ay) > 0) !== (orient(cx, cy, dx, dy, bx, by) > 0) && (orient(ax, ay, bx, by, cx, cy) > 0) !== (orient(ax, ay, bx, by, dx, dy) > 0)) n++;
+  }
+  return n;
+}
+function rssi(ax, ay, bx, by) {
+  return -32 - 22 * Math.log10(Math.max(Math.hypot(bx - ax, by - ay), 0.5)) - wf.wall * walls(ax, ay, bx, by);
+}
+function weakest(x, y) {
+  let v = Infinity, who = null;
+  for (const s of wf.spots) { const r = rssi(x, y, s.x, s.y); if (r < v) { v = r; who = s; } }
+  return [v, who];
+}
+function wfGrid() {
+  const g = new Float32Array(NX * NY);
+  let best = -Infinity, at = null;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const x = (i + 0.5) * FLOOR.w / NX, y = (j + 0.5) * FLOOR.h / NY, v = weakest(x, y)[0];
+    g[j * NX + i] = v;
+    if (v > best) { best = v; at = [x, y]; }
+  }
+  wf.grid = g;
+  wf.best = { v: best, at };
+}
+function wfImage() {
+  const cv = wf.img, a = C.rgb('heat0'), b = C.rgb('sig1');
+  cv.width = NX; cv.height = NY;
+  const ctx = cv.getContext('2d'), img = ctx.createImageData(NX, NY), [rx, ry] = wf.running && wf.P ? wf.P.lead[0] : wf.router;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const x = (i + 0.5) * FLOOR.w / NX, y = (j + 0.5) * FLOOR.h / NY;
+    const v = wf.map === 'search' ? wf.grid[j * NX + i] : rssi(rx, ry, x, y);
+    const t = clamp((v + 90) / 55, 0, 1) ** 1.2, k = 4 * (j * NX + i);
+    img.data[k] = lerp(a[0], b[0], t); img.data[k + 1] = lerp(a[1], b[1], t); img.data[k + 2] = lerp(a[2], b[2], t); img.data[k + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+}
+function wfDraw() {
+  const { ctx, W, H } = fit(wfCv), s = W / FLOOR.w, sx = x => x * s, sy = y => y * s;
+  ctx.clearRect(0, 0, W, H);
+  wfImage();
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(wf.img, 0, 0, W, H);
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = Math.max(3, s * 0.12);
+  ctx.beginPath();
+  for (const [a, b, c, d] of WALLS) { ctx.moveTo(sx(a), sy(b)); ctx.lineTo(sx(c), sy(d)); }
+  ctx.stroke();
+  ctx.lineWidth = Math.max(5, s * 0.2);
+  ctx.beginPath();
+  for (const [a, b, c, d] of OUTER) { ctx.moveTo(sx(a), sy(b)); ctx.lineTo(sx(c), sy(d)); }
+  ctx.stroke();
+  for (const [name, x, y] of ROOMS) label(ctx, name, sx(x), sy(y), C.ink2, 'left', W < 560 ? 11 : 13, 500);
+  label(ctx, 'entrance', sx(10.85), sy(5.0), C.ink2, 'right', W < 560 ? 11 : 12, 400);
+  if (wf.P && wf.running) {
+    const P = wf.P, t = P.prev && wf.tw < 1 ? ease(wf.tw) : 1;
+    P.X.forEach((x, i) => { const p = P.prev && t < 1 ? [lerp(P.prev[i][0], x[0], t), lerp(P.prev[i][1], x[1], t)] : x; dot(ctx, sx(p[0]), sy(p[1]), 4.5, C.omega, C.bg); });
+    if (wf.running) { const [ax, ay] = P.lead[0]; dot(ctx, sx(ax), sy(ay), 7.5, C.alpha, C.bg); label(ctx, 'α', sx(ax), sy(ay) - 16, C.alpha, 'center', 15, 700); }
+  }
+  const [rx, ry] = wf.router, val = weakest(rx, ry)[0];
+  for (const sp of wf.spots) {
+    const v = rssi(rx, ry, sp.x, sp.y), ok = v >= -67, c = ok ? C.good : C.bad;
+    dot(ctx, sx(sp.x), sy(sp.y), 8, c, C.bg);
+    ctx.fillStyle = C.bg; ctx.font = '700 11px Inter, system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(ok ? '✓' : '!', sx(sp.x), sy(sp.y) + 0.5);
+    tag(ctx, W < 560 ? num(v, 0) : `${sp.name} ${num(v, 0)} dBm`, sx(sp.x) + 3, sy(sp.y), false, C.ink, 4, W - 4);
+  }
+  ctx.save();
+  ctx.translate(sx(rx), sy(ry));
+  ctx.fillStyle = C.ink; ctx.strokeStyle = C.bg; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.roundRect(-13, -6, 26, 12, 3); ctx.fill(); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(-11, -16); ctx.moveTo(8, -6); ctx.lineTo(11, -16); ctx.strokeStyle = C.ink; ctx.lineWidth = 2; ctx.stroke();
+  dot(ctx, 7, 0, 2, val >= -67 ? C.good : C.bad);
+  ctx.restore();
+  label(ctx, 'router', sx(rx), sy(ry) + 18, C.ink, 'center', 12, 600);
+}
+function wfUi() {
+  const [v, who] = weakest(...wf.router);
+  $('#wf-weak').textContent = `${num(v)} dBm`;
+  $('#wf-weak-name').textContent = `weakest spot with the router here: ${who ? who.name : '–'}`;
+  let ref = `Checking every 5 cm of floor by brute force (${(NX * NY).toLocaleString('en')} evaluations) gives at best ${num(wf.best.v)} dBm.`;
+  if (wf.found) ref += ` The wolves found ${num(wf.found)} dBm with ${wf.P.n * wf.P.iters} evaluations.`;
+  $('#wf-ref').textContent = ref;
+  $('#wf-spots').innerHTML = wf.spots.map((s, i) => {
+    const r = rssi(...wf.router, s.x, s.y), ok = r >= -67;
+    return `<li><span class="mark" style="color:${ok ? 'var(--good)' : 'var(--bad)'}">${ok ? '✓' : '!'}</span><span>${s.name}</span><span class="v">${num(r)} dBm</span><button data-i="${i}" aria-label="Remove ${s.name}"${wf.spots.length < 2 ? ' disabled' : ''}>×</button></li>`;
+  }).join('');
+  const show = x => `${num(x)} dBm`;
+  wfChart.set({
+    series: [{ name: 'α', pts: wf.P ? wf.P.best.map(f => -f) : [], color: C.gwo, show }],
+    xMax: wf.P ? wf.P.iters : 40, range: [-95, -35], ref: wf.best.v, refName: 'brute-force best', refShow: show(wf.best.v),
+  });
+  $('#wf-run').disabled = wf.running;
+  wfDraw();
+}
+function wfRun() {
+  wf.P = new Pack({ cost: x => -weakest(x[0], x[1])[0], lb: [0.15, 0.15], ub: [FLOOR.w - 0.15, FLOOR.h - 0.15], n: 15, iters: 40, seed: wf.seed++ });
+  wf.running = true;
+  wf.found = null;
+  wf.t0 = performance.now();
+  wf.tw = 1;
+  wfUi();
+}
+function wfFrame(now) {
+  if (!wf.running) return;
+  const dur = reduced.matches ? 0 : 110;
+  wf.tw = dur ? clamp((now - wf.t0) / dur, 0, 1) : 1;
+  if (wf.tw >= 1) {
+    if (wf.P.done) {
+      wf.running = false;
+      wf.router = wf.P.lead[0].slice();
+      wf.found = -wf.P.leadF[0];
+    } else { wf.P.step(); wf.t0 = now; wf.tw = dur ? 0 : 1; }
+    wfUi();
+    return;
+  }
+  wfDraw();
+}
+function wfWorld(e) {
+  const r = wfCv.getBoundingClientRect(), s = r.width / FLOOR.w;
+  return [(e.clientX - r.left) / s, (e.clientY - r.top) / s, s];
+}
+wfCv.addEventListener('pointerdown', e => {
+  if (wf.running) return;
+  const [x, y, s] = wfWorld(e);
+  if (Math.hypot(x - wf.router[0], y - wf.router[1]) * s < 20) wf.drag = 'router';
+  else {
+    const i = wf.spots.findIndex(p => Math.hypot(x - p.x, y - p.y) * s < 16);
+    if (i >= 0) wf.drag = i;
+    else if (wf.spots.length < 6) {
+      wf.added++;
+      wf.spots.push({ name: `Spot ${wf.added}`, x: clamp(x, 0.2, FLOOR.w - 0.2), y: clamp(y, 0.2, FLOOR.h - 0.2) });
+      wf.found = null;
+      wfGrid();
+      wfUi();
+      return;
+    }
+  }
+  if (wf.drag != null) wfCv.setPointerCapture(e.pointerId);
+});
+wfCv.addEventListener('pointermove', e => {
+  const [x, y, s] = wfWorld(e);
+  if (wf.drag == null) {
+    const near = Math.hypot(x - wf.router[0], y - wf.router[1]) * s < 20 || wf.spots.some(p => Math.hypot(x - p.x, y - p.y) * s < 16);
+    wfCv.style.cursor = wf.running ? 'default' : near ? 'grab' : wf.spots.length < 6 ? 'copy' : 'default';
+    return;
+  }
+  const p = [clamp(x, 0.15, FLOOR.w - 0.15), clamp(y, 0.15, FLOOR.h - 0.15)];
+  if (wf.drag === 'router') wf.router = p;
+  else { Object.assign(wf.spots[wf.drag], { x: p[0], y: p[1] }); wf.found = null; wfGrid(); }
+  wfUi();
+});
+wfCv.addEventListener('pointerup', () => { wf.drag = null; });
+$('#wf-spots').addEventListener('click', e => {
+  const b = e.target.closest('button[data-i]');
+  if (!b || wf.running || wf.spots.length < 2) return;
+  wf.spots.splice(+b.dataset.i, 1);
+  wf.found = null;
+  wfGrid();
+  wfUi();
+});
+$('#wf-run').addEventListener('click', wfRun);
+$('#wf-back').addEventListener('click', () => { if (!wf.running) { wf.router = ENTRANCE.slice(); wfUi(); } });
+$('#wf-wall').addEventListener('change', e => { wf.wall = +e.target.value; wf.found = null; wfGrid(); wfUi(); });
+for (const [id, map] of [['wf-m1', 'search'], ['wf-m2', 'coverage']]) {
+  $('#' + id).addEventListener('click', () => {
+    wf.map = map;
+    $('#wf-m1').setAttribute('aria-pressed', map === 'search');
+    $('#wf-m2').setAttribute('aria-pressed', map === 'coverage');
+    wfDraw();
+  });
+}
+
+// ---------- tabs, loop, theme ----------
+const SCENES = {
+  pack: { start: () => { pkReset(); pk.running = true; pk.t0 = performance.now() - 1e6; pkUi(); }, frame: pkFrame, draw: pkUi },
+  solar: { start: () => { slPanel(); slStart(); }, frame: slFrame, draw: () => { slResults(); slDraw(); } },
+  wifi: { start: () => { wfGrid(); wfRun(); }, frame: wfFrame, draw: wfUi },
+};
+let active = null;
+const started = new Set();
+function show(name) {
+  if (!SCENES[name]) name = 'pack';
+  active = name;
+  for (const k of Object.keys(SCENES)) {
+    $('#' + k).hidden = k !== name;
+    $('#tab-' + k).setAttribute('aria-selected', k === name);
+  }
+  if (location.hash !== '#' + name) {
+    try { history.replaceState(null, '', '#' + name); } catch {}
+  }
+  if (!started.has(name)) { started.add(name); SCENES[name].start(); } else SCENES[name].draw();
+}
+for (const b of document.querySelectorAll('.tabs button')) b.addEventListener('click', () => show(b.dataset.scene));
+window.addEventListener('hashchange', () => show(location.hash.slice(1)));
+const loop = now => { if (active) SCENES[active].frame(now); requestAnimationFrame(loop); };
+const redraw = () => { readColors(); if (active) SCENES[active].draw(); };
+const themeWatch = new MutationObserver(redraw);
+themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
+const figWatch = new ResizeObserver(() => { if (active) SCENES[active].draw(); });
+for (const f of document.querySelectorAll('.fig')) figWatch.observe(f);
+if (document.fonts) document.fonts.ready.then(() => { if (active) SCENES[active].draw(); });
+show(location.hash.slice(1));
+requestAnimationFrame(loop);
+}
+</script>
+</body>
+</html>
