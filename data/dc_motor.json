@@ -1,0 +1,7 @@
+{
+  "motor": { "R": 0.4, "L": 2.7, "J": 0.0004, "B": 0.0022, "Kt": 0.015, "Ke": 0.05 },
+  "supply": { "V_max": 24 },
+  "controller": { "Ts": 0.02, "Tf": 0.04, "gain_min": 0.001, "gain_max": 20 },
+  "task": { "speed": 20, "T_end": 2 },
+  "load_test": { "load": 0.02, "load_at": 1.5, "T_end": 3 }
+}
