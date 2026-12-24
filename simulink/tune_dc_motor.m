@@ -75,9 +75,11 @@ end
 
 function plot_runs(rows, names, trace, setup, path)
     colors = [0.60 0.60 0.60; 0.42 0.66 0.87; 0.12 0.31 0.61];
-    fig = figure('Color', 'w', 'Position', [100 100 900 700]);
+    % painters: with matlab -batch, the default renderer prints the text at half its size on a Retina Mac
+    fig = figure('Color', 'w', 'Position', [100 100 900 700], 'Renderer', 'painters');
+    tiledlayout(3, 1, 'TileSpacing', 'compact', 'Padding', 'compact');
 
-    subplot(3, 1, 1);
+    nexttile;
     hold on;
     for k = 1:numel(names)
         r = rows(rows(:, 1) == k, :);
@@ -89,7 +91,7 @@ function plot_runs(rows, names, trace, setup, path)
     legend(names, 'Location', 'southeast');
     title(sprintf('Speed step, with a load of %g N m at t = %g s', setup.load_test.load, setup.load_test.load_at));
 
-    subplot(3, 1, 2);
+    nexttile;
     hold on;
     for k = 1:numel(names)
         r = rows(rows(:, 1) == k, :);
@@ -99,8 +101,10 @@ function plot_runs(rows, names, trace, setup, path)
     ylabel('voltage [V]');
     xlabel('time [s]');
 
-    subplot(3, 1, 3);
-    semilogy(1000 * cummin(trace), 'Color', colors(3, :), 'LineWidth', 1.5);
+    nexttile;
+    best = 1000 * cummin(trace);
+    semilogy(best, 'Color', colors(3, :), 'LineWidth', 1.5);
+    ylim([0.85 * best(end), 1.15 * best(1)]);
     grid on;
     ylabel('best ITAE [10^{-3} s^2]');
     xlabel('Simulink runs');
