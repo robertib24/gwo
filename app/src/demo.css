@@ -1,0 +1,42 @@
+#stage { position: absolute; inset: 0 0 4.4rem; overflow: hidden; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* paper under the words */
+#stage.map::before { content: ""; position: absolute; inset: 0 auto 0 0; width: 40rem; background: linear-gradient(90deg, var(--paper) 45%, transparent); opacity: .86; pointer-events: none; z-index: 1; }
+#ov, #words, #aside, #run { z-index: 2; }
+#gl { transition: opacity .35s; }
+#gl.off { opacity: 0; }
+#ov { touch-action: none; }
+#ov.grab { cursor: grab; }
+#ov.grabbing { cursor: grabbing; }
+#ov.point { cursor: pointer; }
+
+#words { position: absolute; left: 2.4rem; top: 2rem; width: 24.5rem; pointer-events: none; }
+#words h1 { margin: 0 0 .7rem; font-size: 2.5rem; font-weight: 600; line-height: 1.02; letter-spacing: -.005em; text-wrap: balance; }
+#words p { margin: 0; text-wrap: pretty; transition: opacity .16s; }
+#words p + p { margin-top: .8rem; color: var(--ink2); font-size: 1rem; }
+#words.swap p { opacity: 0; }
+
+/* what a scene adds under the words */
+#aside { position: absolute; left: 2.4rem; top: 18.5rem; width: 24.5rem; }
+.eqs p { margin: 0 0 .85rem; font: italic 400 1.5rem/1.3 "STIX Two", serif; white-space: nowrap; color: var(--ink2); opacity: .55; transition: color .3s, opacity .3s; }
+.eqs p.on { color: var(--ink); opacity: 1; }
+.eqs span { font: 400 1rem/1 "National Park", sans-serif; margin-left: .8rem; }
+.eqs b { font-weight: 400; font-style: normal; }
+
+body.bare #margin, body.bare #words, body.bare #run, body.bare #aside, body.bare #stage.map::before { display: none; }
+body.bare #stage { bottom: 0; }
+#stage.dip #ov, #stage.dip #words, #stage.dip #aside, #stage.dip #run { opacity: 0; }
+#ov, #words, #aside, #run { transition: opacity .25s; }
+
+@media (max-width: 900px), (max-aspect-ratio: 1/1) {
+  #words { left: 1.4rem; right: 1.4rem; top: 1.2rem; width: auto; }
+  #run { left: 1.4rem; right: 1.4rem; width: auto; }
+  #aside { left: 1.4rem; right: 1.4rem; top: auto; bottom: 8.4rem; width: auto; }
+  #stage.map::before { inset: 0 0 auto; width: auto; height: 14rem; background: linear-gradient(var(--paper) 55%, transparent); }
+  #keys button:not(:first-child) { display: none; }
+}
+/* on a phone, Replay and Lab sit beside the title */
+@media (max-width: 640px) { #keys { position: fixed; top: .4rem; right: 1rem; z-index: 3; gap: .6rem; } #keys button, #keys a { padding: 1rem .5rem; } }
+@media (hover: none) { #keys u { border: 0; } }
+.gains td { font-size: 1.2rem; }
+.gains .quiet th, .gains .quiet td { color: var(--ink2); }

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Grey Wolf Optimizer, live</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 3v27' stroke='%2310181f' stroke-width='3'/%3E%3Cpath d='M9 4h20l-5 7 5 7H9z' fill='%23d01f2e'/%3E%3C/svg%3E">
+<!-- Fonts: National Park and STIX Two Text, SIL Open Font License 1.1, see app/src/fonts/OFL.txt -->
+<link rel="stylesheet" href="base.css">
+<link rel="stylesheet" href="demo.css">
+</head>
+<body>
+<main id="stage">
+  <canvas id="gl" aria-hidden="true"></canvas>
+  <canvas id="ov" aria-hidden="true"></canvas>
+  <div id="words"><h1></h1><p></p></div>
+  <div id="aside"></div>
+  <div id="run" hidden>
+    <button id="play" type="button" aria-label="Pause or play"></button>
+    <div id="wedge" role="slider" tabindex="0" aria-label="Iteration" aria-valuemin="1">
+      <svg viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"><path class="all" d="M0 0L100 20L0 40Z"/><path class="past"/><path class="all" fill-opacity="0" d="M0 0L100 20L0 40Z"/></svg>
+      <span id="head"><b></b></span>
+      <span class="half" style="left:0">search</span><span class="half" style="right:0">close in</span>
+    </div>
+  </div>
+</main>
+<footer id="margin">
+  <nav id="bar" aria-label="Scenes"></nav>
+  <div id="keys">
+    <button type="button" data-key="r"><u>R</u>eplay</button>
+    <button type="button" data-key="t"><u>T</u>heme</button>
+    <button type="button" data-key="f"><u>F</u>ull screen</button>
+    <a href="lab.html">Lab</a>
+  </div>
+</footer>
+<script src="core.js"></script>
+<script src="gwo.js"></script>
+<script src="panel.js"></script>
+<script src="motor.js"></script>
+<script src="draw.js"></script>
+<script src="page.js"></script>
+<script src="terrain.js"></script>
+<script src="relief.js"></script>
+<script src="ridge.js"></script>
+<script src="hunt.js"></script>
+<script src="move.js"></script>
+<script src="catch.js"></script>
+<script src="cloud.js"></script>
+<script src="drive.js"></script>
+<script src="demo.js"></script>
+</body>
+</html>
