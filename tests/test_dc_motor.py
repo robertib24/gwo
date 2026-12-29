@@ -6,6 +6,7 @@ import pandas as pd
 import pytest
 from scipy import signal
 
+from experiments.dc_motor import _controllers
 from optim import gwo
 from problems import DCMotor, step_info
 
@@ -71,6 +72,14 @@ def test_gwo_beats_hand_tuning(motor):
     p = motor.problem()
     r = gwo(p.cost, p.lb, p.ub, n_agents=20, iters=30, rng=0)
     assert r.f < 0.75 * p.cost(motor.ziegler_nichols()[None])[0]
+
+
+def test_table_gives_the_time_after_which_the_speed_really_stays(motor):
+    K = motor.ziegler_nichols()  # still swinging when the load of the test hits
+    settle = _controllers(motor, {"Ziegler–Nichols": K}).settle.iloc[0]
+    r = motor.simulate(K, T_end=10)
+    off = np.abs(r.speed[:, 0] / motor.speed - 1) > 0.02
+    assert not off[r.t >= settle - 1e-9].any() and off[r.t < settle - 1e-9][-1]
 
 
 @pytest.mark.skipif(not SIMULINK.exists(), reason="run simulink/tune_dc_motor.m in MATLAB first")

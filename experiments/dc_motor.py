@@ -59,11 +59,10 @@ def _controllers(motor, gains):
     test = motor.load_test
     rows = {}
     for name, K in gains.items():
+        free = motor.simulate(K, T_end=2 * test["T_end"])  # without the load, long enough to settle
         r = motor.simulate(K, **test)
         speed = r.speed[:, 0] / motor.speed
-        hit = round(test["load_at"] / motor.Ts)
-        before = step_info(r.t[:hit], speed[:hit])
-        after = speed[hit:]
+        after = speed[round(test["load_at"] / motor.Ts) :]
         off = np.flatnonzero(np.abs(after - 1) > 0.02)
         back = off[-1] + 1 if off.size else 0
         rows[name] = {
@@ -71,7 +70,7 @@ def _controllers(motor, gains):
             "Ki": K[1],
             "Kd": K[2],
             "ITAE": motor.itae(motor.simulate(K))[0],
-            **before,
+            **step_info(free.t, free.speed[:, 0] / motor.speed),
             "dip": motor.speed * (1 - after.min()),
             "recovery": back * motor.Ts if back < after.size else np.nan,
         }
@@ -93,7 +92,7 @@ def _table(motor, table, runs):
     test = motor.load_test
     note = (
         f"\nStep from standstill to {motor.speed:g} rad/s. GWO, PSO and DE: the run with the median cost out of {runs}. "
-        "Rise: 10–90 %. Settling and recovery: until the speed stays within 2 %. "
+        "Rise: 10–90 %. Settling (without the load) and recovery (after it): until the speed stays within 2 %. "
         f"The load, {test['load']:g} N·m at t = {test['load_at']:g} s, was not part of the tuning.\n"
     )
     return markdown_table(header, rows) + note

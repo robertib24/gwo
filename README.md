@@ -16,7 +16,7 @@ Python 3.9 or newer.
 pip install -r requirements.txt
 python run_all.py          # everything, about 4 minutes
 python run_all.py --quick  # 5 runs and no animations, about 30 seconds
-python -m pytest           # 39 tests
+python -m pytest           # 40 tests
 ```
 
 Five of the tests need Node.js and are skipped without it.
@@ -151,7 +151,7 @@ The ideal drive has a 1 kHz controller and no voltage limit, and is simulated fo
 
 | Controller | Kp | Ki | Kd | ITAE [10⁻³ s²] | Rise [s] | Settling [s] | Overshoot [%] | Drop under load [rad/s] | Recovery [s] |
 |---|---|---|---|---|---|---|---|---|---|
-| Ziegler–Nichols | 24.87 | 186.66 | 0.83 | 89.1 | 0.36 | 1.42 | 7.1 | 2.5 | 1.42 |
+| Ziegler–Nichols | 24.87 | 186.66 | 0.83 | 89.1 | 0.36 | 1.72 | 7.1 | 2.5 | 1.42 |
 | Published GWO gains | 6.90 | 0.56 | 0.93 | 95.5 | 0.49 | 1.02 | 0.0 | 3.3 | 0.62 |
 | GWO | 12.71 | 7.84 | 0.78 | 60.2 | 0.36 | 0.78 | 0.6 | 3.1 | 0.30 |
 | PSO | 13.67 | 7.67 | 0.83 | 60.3 | 0.36 | 0.76 | 0.5 | 3.1 | 0.30 |
